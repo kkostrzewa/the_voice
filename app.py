@@ -6,7 +6,7 @@ from pathlib import Path
 import soundfile as sf
 import the_voice
 
-PAGE = Path(__file__).with_name("index.html")
+PAGE = Path(__file__).with_name("docs") / "index.html"
 MAX_CHARS = 300
 LIMITS = {"intensity": (0, 1), "speed": (0.5, 1.3), "gap": (0, 2),
           "depth": (0, 2), "whisper": (0, 2), "grit": (0, 2), "echo": (0, 2)}
@@ -38,7 +38,8 @@ class Handler(BaseHTTPRequestHandler):
 
     def do_GET(self):
         if self.path == "/":
-            self.send(200, "text/html; charset=utf-8", PAGE.read_bytes())
+            self.send(200, "text/html; charset=utf-8", PAGE.read_bytes().replace(
+                b'data-backend="browser"', b'data-backend="server"'))
         else:
             self.send(404, "text/plain", b"Not found")
 
