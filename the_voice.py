@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """Turn a phrase into a layered "command voice" WAV.
 
-usage: the_voice.py "Phrase." out.wav [--intensity 0.8] [--speed 0.8] [--gap 0.55]
-       [--depth 1] [--whisper 1] [--grit 1] [--echo 1] [--models DIR]
+usage: the_voice.py "Phrase." out.wav [--intensity 1] [--speed 1.05] [--gap 0.3]
+       [--depth 1] [--whisper 1] [--grit 1.9] [--echo 1] [--models DIR]
 needs: pip install kokoro-onnx soundfile scipy ; ffmpeg with rubberband
 models: kokoro-v1.0.onnx and voices-v1.0.bin from
   https://github.com/thewh1teagle/kokoro-onnx/releases/tag/model-files-v1.0
@@ -36,8 +36,8 @@ def load(models="models"):
     return Kokoro(os.path.join(models, "kokoro-v1.0.onnx"),
                   os.path.join(models, "voices-v1.0.bin"))
 
-def render(tts, phrase, intensity=0.8, speed=0.8, gap=0.55,
-           depth=1.0, whisper=1.0, grit=1.0, echo=1.0):
+def render(tts, phrase, intensity=1.0, speed=1.05, gap=0.3,
+           depth=1.0, whisper=1.0, grit=1.9, echo=1.0):
     """Return stereo float audio at SR. The last four scale single layers."""
     k, rng = np.clip(intensity, 0, 1), np.random.default_rng(7)
     # A blended speaker, so it isn't any one stock voice.
@@ -96,11 +96,11 @@ def render(tts, phrase, intensity=0.8, speed=0.8, gap=0.55,
 def main():
     p = argparse.ArgumentParser()
     p.add_argument("phrase"); p.add_argument("out")
-    p.add_argument("--intensity", type=float, default=0.8, help="all effects, 0..1")
-    p.add_argument("--speed", type=float, default=0.8)
-    p.add_argument("--gap", type=float, default=0.55, help="seconds between sentences")
+    p.add_argument("--intensity", type=float, default=1.0, help="all effects, 0..1")
+    p.add_argument("--speed", type=float, default=1.05)
+    p.add_argument("--gap", type=float, default=0.3, help="seconds between sentences")
     for name in ("depth", "whisper", "grit", "echo"):
-        p.add_argument("--" + name, type=float, default=1.0, help="layer level, 0..2")
+        p.add_argument("--" + name, type=float, default=1.9 if name == "grit" else 1.0, help="layer level, 0..2")
     p.add_argument("--models", default="models")
     a = vars(p.parse_args())
     out, tts = a.pop("out"), load(a.pop("models"))
