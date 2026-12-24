@@ -39,6 +39,10 @@ a{color:var(--spice)}
 <section id="takes" aria-label="Takes"></section>
 <p id="about">Everything runs in your browser, so your phrase is never uploaded. The first render downloads about 115 MB. <a href="https://github.com/kkostrzewa/the_voice">Source</a></p>
 </main>
+<script type="importmap">
+{"imports":{"mediabunny":"https://cdn.jsdelivr.net/npm/mediabunny@1.66.8/dist/bundles/mediabunny.min.mjs",
+"aac-encoder":"https://cdn.jsdelivr.net/npm/@mediabunny/aac-encoder@1.66.8/dist/bundles/mediabunny-aac-encoder.min.mjs"}}
+</script>
 <script>
 const $ = id => document.getElementById(id);
 const S = [["intensity","Intensity",0,1,1],["speed","Speed",.5,1.3,1.05],["gap","Pause between sentences",0,2,.3],
@@ -70,19 +74,59 @@ async function onServer(job) {
 const local = document.documentElement.dataset.backend === "server", render = local ? onServer : inBrowser;
 $("about").hidden = local;
 const say = (t, err) => { $("msg").textContent = t; $("msg").className = err ? "err" : ""; };
+// A still frame with the phrase on it, at the largest size that fits.
+function card(phrase) {
+  const c = Object.assign(document.createElement("canvas"), {width:1280, height:720}), g = c.getContext("2d");
+  const color = v => getComputedStyle(document.documentElement).getPropertyValue(v);
+  let size = 84, lines;
+  do {
+    g.font = `${size -= 4}px Georgia, serif`; lines = [""];
+    for (const w of phrase.split(/\s+/)) {
+      const longer = (lines.at(-1) + " " + w).trim();
+      if (!lines.at(-1) || g.measureText(longer).width <= 1080) lines[lines.length - 1] = longer; else lines.push(w);
+    }
+  } while (size > 12 && (lines.length * size * 1.4 > 580 || lines.some(l => g.measureText(l).width > 1080)));
+  g.fillStyle = color("--bg"); g.fillRect(0, 0, 1280, 720);
+  g.fillStyle = color("--ink"); g.textAlign = "center"; g.textBaseline = "middle";
+  lines.forEach((l, i) => g.fillText(l, 640, 360 + (i - (lines.length - 1) / 2) * size * 1.4));
+  return c;
+}
+async function mp4(wav, phrase) {
+  const M = await import("mediabunny");
+  if (!await M.canEncodeAudio("aac")) (await import("aac-encoder")).registerAacEncoder();  // Firefox, Linux
+  const sound = await new OfflineAudioContext(2, 1, 48000).decodeAudioData(await wav.arrayBuffer());
+  const out = new M.Output({format: new M.Mp4OutputFormat(), target: new M.BufferTarget()});
+  const video = new M.CanvasSource(card(phrase), {codec:"avc", bitrate:M.QUALITY_HIGH});
+  const audio = new M.AudioBufferSource({codec:"aac", bitrate:192000});
+  out.addVideoTrack(video, {frameRate:10}); out.addAudioTrack(audio);
+  await out.start();
+  const frames = async () => { for (let i = 0; i < sound.duration * 10; i++) await video.add(i / 10, .1); video.close(); };
+  await Promise.all([frames(), audio.add(sound).then(() => audio.close())]);
+  await out.finalize();
+  return new Blob([out.target.buffer], {type:"video/mp4"});
+}
+// "Come here. Sit." -> voice-1-Come_here._Sit.mp4, without characters that file systems reject.
+function filename(n, phrase, ext) {
+  const text = [...phrase.replace(/[\\/:*?"<>|\p{C}]/gu, c => /\s/.test(c) ? " " : "").trim().replace(/\s+/g, "_")];
+  while (new TextEncoder().encode(text.join("")).length > 200) text.pop();  // names max out at 255 bytes
+  return `voice-${n}-${text.join("").replace(/[._]+$/, "")}.${ext}`;
+}
 let n = 0;
 $("f").onsubmit = async e => {
   e.preventDefault();
   const phrase = $("phrase").value.trim(), opts = Object.fromEntries(S.map(([id]) => [id, +$(id).value]));
   $("go").disabled = true; say("Rendering…");
   try {
-    const url = URL.createObjectURL(await render({phrase, ...opts}));
+    const wav = await render({phrase, ...opts}), url = URL.createObjectURL(wav), take = ++n;
     const t = document.createElement("article"), p = document.createElement("p"), s = document.createElement("small"),
       a = document.createElement("audio"), d = document.createElement("a");
     p.textContent = phrase;
     s.textContent = S.map(([id]) => id + " " + opts[id]).join(", ");
     a.controls = true; a.src = url;
-    d.href = url; d.download = `voice-${++n}.wav`; d.textContent = "Download WAV";
+    d.textContent = "Making MP4…";
+    const offer = (href, ext, label) => Object.assign(d, {href, download: filename(take, phrase, ext), textContent: label});
+    mp4(wav, phrase).then(b => offer(URL.createObjectURL(b), "mp4", "Download MP4"),
+      e => { console.error(e); offer(url, "wav", "Download WAV (couldn't make an MP4 here)"); });
     t.append(p, s, a, d); $("takes").prepend(t);
     document.querySelectorAll("audio").forEach(x => x.pause());
     a.play().catch(() => {}); say("");

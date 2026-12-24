@@ -12,6 +12,8 @@ https://kkostrzewa.github.io/the_voice/
 
 There is no server: the speech model runs in the browser through WebAssembly, and `docs/dsp.js` is a JavaScript port of the effects in `the_voice.py`. The first render downloads about 115 MB from Hugging Face and jsDelivr. Phrases are not uploaded.
 
+Each take downloads as an MP4, named after the phrase, that shows the phrase on a still frame. The browser does the encoding with [Mediabunny](https://mediabunny.dev), loaded from jsDelivr. If that fails, you get a WAV instead.
+
 It uses a smaller, quantized copy of the model and its own pitch shifter, so it sounds close to the Python version but not identical. If you change an effect, change it in both files.
 
 To publish a fork: Settings > Pages > Deploy from a branch > `main`, `/docs`.
@@ -36,7 +38,7 @@ The pinned versions were tested on Python 3.13. If pip can't resolve them on an 
 
 ## Use
 
-The same web page, at http://localhost:8000, with Python doing the rendering:
+The same web page, at http://localhost:8000, with Python rendering the voice (making the MP4 still needs internet access, to load Mediabunny):
 
 ```sh
 python3 app.py
