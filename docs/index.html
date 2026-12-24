@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" data-backend="browser">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>The Voice</title>
@@ -24,6 +24,7 @@ button{font:inherit;cursor:pointer;border-radius:4px;padding:11px 24px}
 article{border-top:1px solid var(--line);padding:18px 0}
 article p{margin:0 0 4px;font:19px/1.4 Georgia,serif;overflow-wrap:anywhere}
 article small{color:var(--dim)}
+#about{color:var(--dim);font-size:15px}
 audio{display:block;width:100%;margin:12px 0 8px}
 a{color:var(--spice)}
 </style>
@@ -36,6 +37,7 @@ a{color:var(--spice)}
 </form>
 <div id="msg" role="status"></div>
 <section id="takes" aria-label="Takes"></section>
+<p id="about">Everything runs in your browser, so your phrase is never uploaded. The first render downloads about 115 MB. <a href="https://github.com/kkostrzewa/the_voice">Source</a></p>
 </main>
 <script>
 const $ = id => document.getElementById(id);
@@ -49,6 +51,24 @@ for (const [id,name,min,max,def] of S) {
 }
 $("reset").onclick = () => S.forEach(([id,,,,def]) => { $(id).value = def; $(id).oninput(); });
 $("phrase").onkeydown = e => { if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) $("f").requestSubmit(); };
+// GitHub Pages renders in a worker. app.py switches data-backend to "server".
+let worker;
+function inBrowser(job) {
+  worker ??= new Worker("worker.js", {type:"module"});
+  return new Promise((ok, fail) => {
+    worker.onmessage = ({data:d}) => d.blob ? ok(d.blob) : d.error ? fail(Error(d.error)) : say(d.status);
+    worker.onerror = e => { e.preventDefault(); worker = null; fail(Error("The speech engine didn't load. Check your connection and try again.")); };
+    worker.postMessage(job);
+  });
+}
+async function onServer(job) {
+  const r = await fetch("/render", {method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify(job)})
+    .catch(() => { throw Error("Can't reach the server. Is app.py still running?"); });
+  if (!r.ok) throw Error(await r.text());
+  return r.blob();
+}
+const local = document.documentElement.dataset.backend === "server", render = local ? onServer : inBrowser;
+$("about").hidden = local;
 const say = (t, err) => { $("msg").textContent = t; $("msg").className = err ? "err" : ""; };
 let n = 0;
 $("f").onsubmit = async e => {
@@ -56,9 +76,7 @@ $("f").onsubmit = async e => {
   const phrase = $("phrase").value.trim(), opts = Object.fromEntries(S.map(([id]) => [id, +$(id).value]));
   $("go").disabled = true; say("Rendering…");
   try {
-    const r = await fetch("/render", {method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify({phrase, ...opts})});
-    if (!r.ok) throw Error(await r.text());
-    const url = URL.createObjectURL(await r.blob());
+    const url = URL.createObjectURL(await render({phrase, ...opts}));
     const t = document.createElement("article"), p = document.createElement("p"), s = document.createElement("small"),
       a = document.createElement("audio"), d = document.createElement("a");
     p.textContent = phrase;
@@ -69,7 +87,7 @@ $("f").onsubmit = async e => {
     document.querySelectorAll("audio").forEach(x => x.pause());
     a.play().catch(() => {}); say("");
   } catch (err) {
-    say(err instanceof TypeError ? "Can't reach the server. Is app.py still running?" : err.message, true);
+    say(err.message, true);
   } finally { $("go").disabled = false; }
 };
 </script>

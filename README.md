@@ -1,12 +1,22 @@
 # the_voice
 
-Turns a phrase into a layered "command voice", in the spirit of the Bene Gesserit in *Dune*. It runs locally and doesn't need a GPU.
+Turns a phrase into a layered "command voice", in the spirit of the Bene Gesserit in *Dune*. It runs on your own machine or entirely in a browser, and doesn't need a GPU.
 
 [Demo clip](demo.mp3): "Put down the phone. Look at me. Now, tell the truth."
 
 ![The web page, with a phrase box, sliders and a rendered take](screenshot.png)
 
-## Setup
+## Hosted version
+
+https://kkostrzewa.github.io/the_voice/
+
+There is no server: the speech model runs in the browser through WebAssembly, and `docs/dsp.js` is a JavaScript port of the effects in `the_voice.py`. The first render downloads about 115 MB from Hugging Face and jsDelivr. Phrases are not uploaded.
+
+It uses a smaller, quantized copy of the model and its own pitch shifter, so it sounds close to the Python version but not identical. If you change an effect, change it in both files.
+
+To publish a fork: Settings > Pages > Deploy from a branch > `main`, `/docs`.
+
+## Local setup
 
 You need Python 3.10 to 3.13 and an ffmpeg built with rubberband. This should print a line:
 
@@ -26,7 +36,7 @@ The pinned versions were tested on Python 3.13. If pip can't resolve them on an 
 
 ## Use
 
-Web page, at http://localhost:8000:
+The same web page, at http://localhost:8000, with Python doing the rendering:
 
 ```sh
 python3 app.py
