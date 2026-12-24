@@ -120,7 +120,7 @@ export function trim(x, rate) {  // drop near-silence at both ends
 }
 
 /** parts: one mono 24 kHz Float32Array per sentence. Returns [left, right] at SR. */
-export function command(parts, {intensity: k = 0.8, gap = 0.55, depth = 1, whisper = 1, grit = 1, echo = 1} = {}) {
+export function command(parts, {intensity: k = 1, gap = 0.3, depth = 1, whisper = 1, grit = 1.9, echo = 1} = {}) {
   const pre = Math.trunc(1.1 * SR), post = Math.trunc(2.2 * SR), g = Math.trunc(gap * SR);
   const up = parts.map(p => resample(p, 0.5, p.length * 2));
   const n = pre + post + g * (up.length - 1) + up.reduce((s, u) => s + u.length, 0), x = zeros(n);

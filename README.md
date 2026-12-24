@@ -52,12 +52,12 @@ python3 the_voice.py "Come here. Sit." out.wav --whisper 1.5
 
 | Option | Default | Effect |
 |---|---|---|
-| `--intensity` | 0.8 | All effects together, 0 to 1 |
-| `--speed` | 0.8 | Speaking rate |
-| `--gap` | 0.55 | Seconds of silence between sentences |
+| `--intensity` | 1 | All effects together, 0 to 1 |
+| `--speed` | 1.05 | Speaking rate |
+| `--gap` | 0.3 | Seconds of silence between sentences |
 | `--depth` | 1 | Low pitch layer and sub-bass, 0 to 2 |
 | `--whisper` | 1 | Whispered double, 0 to 2 |
-| `--grit` | 1 | Distorted octave-down layer, 0 to 2 |
+| `--grit` | 1.9 | Distorted octave-down layer, 0 to 2 |
 | `--echo` | 1 | Reverb, forward and reversed, 0 to 2 |
 
 Short imperatives work best.
