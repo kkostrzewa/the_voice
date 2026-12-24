@@ -1,0 +1,74 @@
+# the_voice
+
+Turns a phrase into a layered "command voice", in the spirit of the Bene Gesserit in *Dune*. It runs locally and doesn't need a GPU.
+
+[Demo clip](demo.mp3): "Put down the phone. Look at me. Now, tell the truth."
+
+![The web page, with a phrase box, sliders and a rendered take](screenshot.png)
+
+## Setup
+
+You need Python 3.10 to 3.13 and an ffmpeg built with rubberband. This should print a line:
+
+```sh
+ffmpeg -filters | grep rubberband
+```
+
+Then:
+
+```sh
+python3 -m venv .venv && . .venv/bin/activate
+pip install -r requirements.txt
+./fetch_models.sh    # about 350 MB, into models/
+```
+
+The pinned versions were tested on Python 3.13. If pip can't resolve them on an older Python, remove the version numbers.
+
+## Use
+
+Web page, at http://localhost:8000:
+
+```sh
+python3 app.py
+```
+
+It listens on localhost only and has no login, so don't expose it to a network as is.
+
+Command line:
+
+```sh
+python3 the_voice.py "Come here. Sit." out.wav --whisper 1.5
+```
+
+| Option | Default | Effect |
+|---|---|---|
+| `--intensity` | 0.8 | All effects together, 0 to 1 |
+| `--speed` | 0.8 | Speaking rate |
+| `--gap` | 0.55 | Seconds of silence between sentences |
+| `--depth` | 1 | Low pitch layer and sub-bass, 0 to 2 |
+| `--whisper` | 1 | Whispered double, 0 to 2 |
+| `--grit` | 1 | Distorted octave-down layer, 0 to 2 |
+| `--echo` | 1 | Reverb, forward and reversed, 0 to 2 |
+
+Short imperatives work best.
+
+## How it works
+
+[Kokoro](https://github.com/thewh1teagle/kokoro-onnx) speaks each sentence in a blend of two of its stock voices. These layers are then mixed:
+
+- **Lead:** the voice, 2 semitones down
+- **Low:** 7 semitones down, spread slightly in stereo
+- **Grit:** 12 semitones down, distorted
+- **Whisper:** noise shaped by the speech's own spectrum, 35 to 70 ms early
+- **Sub-bass:** a 43 Hz tone that follows the loudness of the speech
+- **Reversed reverb:** makes each sentence swell in before it is spoken
+
+## Test
+
+```sh
+python3 -m unittest
+```
+
+## License
+
+MIT for the code here. The dependencies and model files have their own licenses.

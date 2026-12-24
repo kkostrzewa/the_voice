@@ -1,0 +1,76 @@
+<!DOCTYPE html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The Voice</title>
+<style>
+:root{--bg:#17130f;--ink:#efe4d2;--dim:#a89880;--line:#40362a;--spice:#e08a3c}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,sans-serif}
+main{max-width:660px;margin:0 auto;padding:48px 20px}
+h1{font:400 34px/1.1 Georgia,serif;margin:0 0 24px}
+textarea{width:100%;min-height:130px;padding:16px;background:transparent;color:inherit;border:1px solid var(--line);border-radius:4px;font:24px/1.4 Georgia,serif;resize:vertical}
+:focus-visible{outline:2px solid var(--spice);outline-offset:2px}
+.sliders{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:14px 32px;margin:24px 0}
+.sliders label{display:grid;grid-template-columns:1fr auto;font-size:15px}
+output{color:var(--dim);font-variant-numeric:tabular-nums}
+input{grid-column:1/-1;width:100%;height:24px;margin:0;accent-color:var(--spice)}
+button{font:inherit;cursor:pointer;border-radius:4px;padding:11px 24px}
+#go{background:var(--spice);color:#17130f;border:0;font-weight:600}
+#go:disabled{opacity:.55;cursor:wait}
+#reset{background:none;border:0;color:var(--dim);text-decoration:underline}
+#msg{min-height:24px;margin:12px 0;color:var(--dim)}
+#msg.err{color:#ff9b85}
+article{border-top:1px solid var(--line);padding:18px 0}
+article p{margin:0 0 4px;font:19px/1.4 Georgia,serif;overflow-wrap:anywhere}
+article small{color:var(--dim)}
+audio{display:block;width:100%;margin:12px 0 8px}
+a{color:var(--spice)}
+</style>
+<main>
+<h1>The Voice</h1>
+<form id="f">
+<textarea id="phrase" maxlength="300" aria-label="Phrase" required>Put down the phone. Look at me.</textarea>
+<div class="sliders" id="sliders"></div>
+<button id="go">Speak</button> <button type="button" id="reset">Reset sliders</button>
+</form>
+<div id="msg" role="status"></div>
+<section id="takes" aria-label="Takes"></section>
+</main>
+<script>
+const $ = id => document.getElementById(id);
+const S = [["intensity","Intensity",0,1,.8],["speed","Speed",.5,1.3,.8],["gap","Pause between sentences",0,2,.55],
+  ["depth","Depth",0,2,1],["whisper","Whisper",0,2,1],["grit","Grit",0,2,1],["echo","Echo",0,2,1]];
+for (const [id,name,min,max,def] of S) {
+  const l = document.createElement("label"), i = document.createElement("input"), o = document.createElement("output");
+  Object.assign(i, {type:"range", id, min, max, step:.05}); i.defaultValue = def; i.value = def;
+  i.oninput = () => o.value = (+i.value).toFixed(2) + (id === "gap" ? " s" : "");
+  i.oninput(); l.append(name, o, i); $("sliders").append(l);
+}
+$("reset").onclick = () => S.forEach(([id,,,,def]) => { $(id).value = def; $(id).oninput(); });
+$("phrase").onkeydown = e => { if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) $("f").requestSubmit(); };
+const say = (t, err) => { $("msg").textContent = t; $("msg").className = err ? "err" : ""; };
+let n = 0;
+$("f").onsubmit = async e => {
+  e.preventDefault();
+  const phrase = $("phrase").value.trim(), opts = Object.fromEntries(S.map(([id]) => [id, +$(id).value]));
+  $("go").disabled = true; say("Rendering…");
+  try {
+    const r = await fetch("/render", {method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify({phrase, ...opts})});
+    if (!r.ok) throw Error(await r.text());
+    const url = URL.createObjectURL(await r.blob());
+    const t = document.createElement("article"), p = document.createElement("p"), s = document.createElement("small"),
+      a = document.createElement("audio"), d = document.createElement("a");
+    p.textContent = phrase;
+    s.textContent = S.map(([id]) => id + " " + opts[id]).join(", ");
+    a.controls = true; a.src = url;
+    d.href = url; d.download = `voice-${++n}.wav`; d.textContent = "Download WAV";
+    t.append(p, s, a, d); $("takes").prepend(t);
+    document.querySelectorAll("audio").forEach(x => x.pause());
+    a.play().catch(() => {}); say("");
+  } catch (err) {
+    say(err instanceof TypeError ? "Can't reach the server. Is app.py still running?" : err.message, true);
+  } finally { $("go").disabled = false; }
+};
+</script>
+</html>
