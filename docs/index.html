@@ -2,13 +2,20 @@
 <html lang="en" data-backend="browser">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>The Voice</title>
+<title>The Voice: free Bene Gesserit voice generator</title>
+<meta name="description" content="Type a phrase and hear it in a layered command voice inspired by the Bene Gesserit in Dune. Free, no sign-up, runs in your browser.">
+<link rel="canonical" href="https://kkostrzewa.github.io/the_voice/">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://kkostrzewa.github.io/the_voice/">
+<meta property="og:title" content="The Voice: free Bene Gesserit voice generator">
+<meta property="og:description" content="Type a phrase and hear it in a layered command voice inspired by the Bene Gesserit in Dune.">
 <style>
 :root{--bg:#17130f;--ink:#efe4d2;--dim:#a89880;--line:#40362a;--spice:#e08a3c}
 *{box-sizing:border-box}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,sans-serif}
 main{max-width:660px;margin:0 auto;padding:48px 20px}
-h1{font:400 34px/1.1 Georgia,serif;margin:0 0 24px}
+h1{font:400 34px/1.1 Georgia,serif;margin:0 0 8px}
+#intro{margin:0 0 24px;color:var(--dim)}
 textarea{width:100%;min-height:130px;padding:16px;background:transparent;color:inherit;border:1px solid var(--line);border-radius:4px;font:24px/1.4 Georgia,serif;resize:vertical}
 :focus-visible{outline:2px solid var(--spice);outline-offset:2px}
 .sliders{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:14px 32px;margin:24px 0}
@@ -31,6 +38,7 @@ a{color:var(--spice)}
 </style>
 <main>
 <h1>The Voice</h1>
+<p id="intro">A free voice generator inspired by the Bene Gesserit in <cite>Dune</cite>. Type a command and hear it spoken.</p>
 <form id="f">
 <textarea id="phrase" maxlength="300" aria-label="Phrase" required>Put down the phone. Look at me.</textarea>
 <div class="speak"><button id="go">Speak</button><div id="msg" role="status"></div></div>
@@ -38,7 +46,7 @@ a{color:var(--spice)}
 <button type="button" id="reset">Reset sliders</button>
 </form>
 <section id="takes" aria-label="Takes"></section>
-<p id="about">Everything runs in your browser, so your phrase is never uploaded. Anonymous usage is counted, without cookies. The first render downloads about 115 MB. <a href="https://github.com/kkostrzewa/the_voice">Source</a></p>
+<p id="about">Everything runs in your browser, so your phrase is never uploaded. Anonymous usage is counted, without cookies. The first render downloads about 115 MB. <a href="https://github.com/kkostrzewa/the_voice">Source</a>. Fan-made, not affiliated with or endorsed by the owners of <cite>Dune</cite>.</p>
 </main>
 <script type="importmap">
 {"imports":{"mediabunny":"https://cdn.jsdelivr.net/npm/mediabunny@1.66.8/dist/bundles/mediabunny.min.mjs",
