@@ -27,7 +27,8 @@ button{font:inherit;cursor:pointer;border-radius:4px;padding:11px 24px}
 #go:disabled{opacity:.55;cursor:wait}
 #reset{background:none;border:0;padding:0;margin-bottom:24px;color:var(--dim);text-decoration:underline}
 .speak{display:flex;align-items:center;gap:16px;margin-top:16px}
-#msg,#eta{color:var(--dim)}
+#msg,#eta,#note{color:var(--dim)}
+#note{margin:10px 0 0;font-size:15px}
 #eta{margin-left:auto;text-align:right;font-variant-numeric:tabular-nums}
 #bar{display:block;width:100%;height:6px;margin-top:14px;appearance:none;border:0;border-radius:3px;overflow:hidden;background:var(--line)}
 #bar::-webkit-progress-bar{background:var(--line)}
@@ -50,6 +51,7 @@ a{color:var(--spice)}
 <textarea id="phrase" maxlength="300" aria-label="Phrase" required>Put down the phone. Look at me.</textarea>
 <div class="speak"><button id="go">Speak</button><div id="msg" role="status"></div><div id="eta"></div></div>
 <progress id="bar" class="idle" max="1" value="0" aria-label="Rendering"></progress>
+<p id="note" role="status" hidden></p>
 <div class="sliders" id="sliders"></div>
 <button type="button" id="reset">Reset sliders</button>
 </form>
@@ -101,12 +103,26 @@ if (location.hostname === "kkostrzewa.github.io") {
   s.dataset.goatcounter = "https://kkostrzewa.goatcounter.com/count";
   s.async = true; s.src = "https://gc.zgo.at/count.js"; document.head.append(s);
 }
+// A quick check, before the big download, that this device can run the speech engine, and how fast.
+// The bytes are a small WebAssembly loop of 16-bit SIMD multiply-adds, the kind of work the speech model does:
+//   (func (export "f") (param $n i32) (result i32)  ;; run n passes over 256 KB
+//     a = i32x4.add(a, i32x4.dot_i16x8_s(v128.load(p), v128.load(p + 16))), p += 32 ...)
+const BENCH = "AGFzbQEAAAABBgFgAX8BfwMCAQAFAwEABAcFAQFmAAAKRAFCAgF/AXsDQEEAIQEDQCACIAH9AAQAIAH9AAQQ/boB/a4BIQIgAUEgaiIBQYCAEEkNAAsgAEEBayIADQALIAL9GwAL";
+function slowness() {  // 1 = the machine that the default timings came from, 5 = five times slower
+  let f;
+  try { f = new WebAssembly.Instance(new WebAssembly.Module(Uint8Array.from(atob(BENCH), c => c.charCodeAt(0)))).exports.f; }
+  catch { throw Error("This browser can't run the speech engine, so nothing was downloaded. Try an up-to-date Chrome, Edge, Firefox or Safari."); }
+  const took = [], began = performance.now();
+  while (took.length < 3 || performance.now() - began < 100) { const t = performance.now(); f(1500); took.push(performance.now() - t); }
+  return took.sort((a, b) => a - b)[took.length >> 1] / 5;
+}
 // Progress bar and time left. The download reports real bytes. Speech and effects report only when each
 // step starts, so within a step the time is estimated from how fast this device ran the earlier ones.
 const progress = (() => {
   const SAVED = "render-speed";
-  // Seconds per unit of work. These are guesses, replaced by measurements from the first render on.
-  let speed = {load: 2, speak: .17, layer: .5, server: .08}, known = {};
+  // Seconds per unit of work. These are guesses, scaled by slowness() and replaced by measurements from the first render on.
+  const speed = {load: 2, speak: .17, layer: .5, server: .08};
+  let known = {}, checked = false;
   try { known = JSON.parse(localStorage.getItem(SAVED)) || {}; } catch {}
   let timer, job, began, stepBegan, steps, at, bytes, shown, loaded = false;
   const now = () => performance.now() / 1000, cost = s => s.work * (known[s.kind] ?? speed[s.kind]);
@@ -123,22 +139,29 @@ const progress = (() => {
       const [t0, d0] = bytes.seen[0], span = now() - t0, rate = (bytes.done - d0) / span;
       return span < 1 || !rate ? null : t + cost(steps[at]) + (bytes.total - bytes.done) / rate;
     }
-    // Count down, but slow near the end of the step so that a late one never reaches zero.
-    const c = cost(steps[at]) || .01, over = now() - stepBegan - .8 * c;
-    return t + (over < 0 ? .2 * c - over : .2 * c * Math.exp(-over / (.2 * c)));
+    // Count down. Once a step runs late, take this device to be that much slower, for the later steps too.
+    const c = cost(steps[at]), spent = now() - stepBegan, late = c ? Math.max(1, 1.25 * spent / c) : 1;
+    return (t + c) * late - spent;
   }
+  const clock = s => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, "0")}`;
   const words = s => s < 2 ? "almost done" : s < 20 ? `about ${Math.round(s)} s left`
     : s < 90 ? `about ${Math.round(s / 5) * 5} s left` : `about ${Math.round(s / 60)} min left`;
   function draw() {
     const l = steps.length ? left() : null, spent = now() - began;
     if (l !== null) shown = Math.max(shown, spent / (spent + l));
     $("bar").value = shown;
-    const late = steps.length && !bytes && now() - stepBegan > 1.5 * cost(steps[at]) + 2;
-    $("eta").textContent = (bytes ? `${Math.floor(100 * bytes.done / bytes.total)}% downloaded, ` : "")
-      + (late ? "taking longer than expected" : l === null ? "estimating time…" : words(l));
+    $("eta").textContent = (bytes ? `${Math.floor(100 * bytes.done / bytes.total)}%, ` : "")
+      + `${clock(spent)} elapsed, ${l === null ? "estimating…" : words(l)}`;
+  }
+  function warn() {  // about what the check found, for this phrase
+    const wait = steps.reduce((sum, s) => sum + cost(s), 0), notes = [];
+    if (wait > 60) notes.push(`This device is slow for this: expect ${words(wait).replace(" left", "")} for this phrase${loaded ? "" : ", plus any download"}. A shorter one is quicker.`);
+    if (navigator.deviceMemory <= 2) notes.push("This device has little memory, so the render may fail. Closing other tabs helps.");  // needs about 750 MB; only Chromium tells
+    $("note").textContent = notes.join(" "); $("note").hidden = !notes.length;
   }
   return {
     start(j) {
+      if (!local && !checked) { const slow = slowness(); for (const k in speed) speed[k] *= slow; checked = true; }
       job = j; began = stepBegan = now(); steps = []; at = 0; bytes = null; shown = 0;
       if (local) steps = [{kind: "server", work: job.phrase.split(/(?<=[.!?])\s+/).reduce((sum, l) => sum + talk(l.length, job.speed), 0)}];
       $("bar").classList.remove("idle"); draw(); timer = setInterval(draw, 250);
@@ -156,6 +179,7 @@ const progress = (() => {
         const {speed: rate, gap} = job, chars = lines.reduce((a, b) => a + b);
         steps = [{kind: "load", work: loaded ? 0 : 1}, ...lines.map(n => ({kind: "speak", work: talk(n, rate)})),
           {kind: "layer", work: 3.3 + gap * (lines.length - 1) + .07 * chars / rate}];  // seconds of audio
+        warn();
         return loaded || say("Loading the speech model…");
       }
       learn(); bytes = null; at = step === "speak" ? i + 1 : steps.length - 1; stepBegan = now();
@@ -164,7 +188,8 @@ const progress = (() => {
     },
     stop(finished) {
       clearInterval(timer); if (finished) learn();
-      $("bar").classList.add("idle"); $("eta").textContent = "";
+      $("bar").classList.add("idle"); $("eta").textContent = ""; $("note").hidden = true;
+      return clock(now() - began);
     },
   };
 })();
@@ -211,10 +236,11 @@ let n = 0;
 $("f").onsubmit = async e => {
   e.preventDefault();
   const phrase = $("phrase").value.trim(), opts = Object.fromEntries(S.map(([id]) => [id, +$(id).value]));
-  $("go").disabled = true; say("Rendering…"); progress.start({phrase, ...opts}); count("render-started");
+  $("go").disabled = true; say("Rendering…"); count("render-started");
   try {
+    progress.start({phrase, ...opts});
     const wav = await render({phrase, ...opts}), url = URL.createObjectURL(wav), take = ++n;
-    progress.stop(true); count("render-finished");
+    const time = progress.stop(true); count("render-finished");
     const t = document.createElement("article"), p = document.createElement("p"), s = document.createElement("small"),
       a = document.createElement("audio"), d = document.createElement("a");
     p.textContent = phrase;
@@ -226,7 +252,7 @@ $("f").onsubmit = async e => {
       e => { console.error(e); offer(url, "wav", "Download WAV (couldn't make an MP4 here)"); count("wav-fallback"); });
     t.append(p, s, a, d); $("takes").prepend(t);
     document.querySelectorAll("audio").forEach(x => x.pause());
-    a.play().catch(() => {}); say("");
+    a.play().catch(() => {}); say(`Done in ${time}.`);
   } catch (err) {
     progress.stop(); say(err.message, true);
   } finally { $("go").disabled = false; }
