@@ -37,7 +37,7 @@ a{color:var(--spice)}
 </form>
 <div id="msg" role="status"></div>
 <section id="takes" aria-label="Takes"></section>
-<p id="about">Everything runs in your browser, so your phrase is never uploaded. The first render downloads about 115 MB. <a href="https://github.com/kkostrzewa/the_voice">Source</a></p>
+<p id="about">Everything runs in your browser, so your phrase is never uploaded. Anonymous usage is counted, without cookies. The first render downloads about 115 MB. <a href="https://github.com/kkostrzewa/the_voice">Source</a></p>
 </main>
 <script type="importmap">
 {"imports":{"mediabunny":"https://cdn.jsdelivr.net/npm/mediabunny@1.66.8/dist/bundles/mediabunny.min.mjs",
@@ -73,6 +73,13 @@ async function onServer(job) {
 }
 const local = document.documentElement.dataset.backend === "server", render = local ? onServer : inBrowser;
 $("about").hidden = local;
+// Usage counts, on the hosted page only: not for app.py or forks. Never pass the phrase or a filename.
+if (location.hostname === "kkostrzewa.github.io") {
+  const s = document.createElement("script");
+  s.dataset.goatcounter = "https://kkostrzewa.goatcounter.com/count";
+  s.async = true; s.src = "https://gc.zgo.at/count.js"; document.head.append(s);
+}
+const count = name => { try { window.goatcounter?.count?.({path: name, title: name, event: true}); } catch {} };
 const say = (t, err) => { $("msg").textContent = t; $("msg").className = err ? "err" : ""; };
 // A still frame with the phrase on it, at the largest size that fits.
 function card(phrase) {
@@ -115,9 +122,10 @@ let n = 0;
 $("f").onsubmit = async e => {
   e.preventDefault();
   const phrase = $("phrase").value.trim(), opts = Object.fromEntries(S.map(([id]) => [id, +$(id).value]));
-  $("go").disabled = true; say("Rendering…");
+  $("go").disabled = true; say("Rendering…"); count("render-started");
   try {
     const wav = await render({phrase, ...opts}), url = URL.createObjectURL(wav), take = ++n;
+    count("render-finished");
     const t = document.createElement("article"), p = document.createElement("p"), s = document.createElement("small"),
       a = document.createElement("audio"), d = document.createElement("a");
     p.textContent = phrase;
@@ -125,8 +133,8 @@ $("f").onsubmit = async e => {
     a.controls = true; a.src = url;
     d.textContent = "Making MP4…";
     const offer = (href, ext, label) => Object.assign(d, {href, download: filename(take, phrase, ext), textContent: label});
-    mp4(wav, phrase).then(b => offer(URL.createObjectURL(b), "mp4", "Download MP4"),
-      e => { console.error(e); offer(url, "wav", "Download WAV (couldn't make an MP4 here)"); });
+    mp4(wav, phrase).then(b => { offer(URL.createObjectURL(b), "mp4", "Download MP4"); d.onclick = () => count("mp4-download"); },
+      e => { console.error(e); offer(url, "wav", "Download WAV (couldn't make an MP4 here)"); count("wav-fallback"); });
     t.append(p, s, a, d); $("takes").prepend(t);
     document.querySelectorAll("audio").forEach(x => x.pause());
     a.play().catch(() => {}); say("");
