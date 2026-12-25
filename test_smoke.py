@@ -1,7 +1,10 @@
 """Needs the model files and ffmpeg.  usage: python3 -m unittest"""
 import json
+import threading
 import unittest
+from http.server import ThreadingHTTPServer
 from pathlib import Path
+from urllib.request import urlopen
 
 import numpy as np
 
@@ -36,6 +39,18 @@ class Parse(unittest.TestCase):
                      '{"phrase": "a", "echo": NaN}', json.dumps({"phrase": "a" * 301})):
             with self.subTest(body[:40]), self.assertRaises(ValueError):
                 app.parse(body)
+
+
+class Page(unittest.TestCase):
+    def test_served_with_a_query(self):
+        with ThreadingHTTPServer(("127.0.0.1", 0), app.Handler) as server:
+            threading.Thread(target=server.serve_forever, daemon=True).start()
+            try:
+                for path in ("/", "/?phrase=Sit."):
+                    with self.subTest(path), urlopen(f"http://127.0.0.1:{server.server_port}{path}") as r:
+                        self.assertIn(b'data-backend="server"', r.read())
+            finally:
+                server.shutdown()
 
 
 if __name__ == "__main__":

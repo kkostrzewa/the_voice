@@ -10,7 +10,13 @@ Turns a phrase into a layered "command voice", in the spirit of the Bene Gesseri
 
 https://kkostrzewa.github.io/the_voice/
 
-There is no server: the speech model runs in the browser through WebAssembly, and `docs/dsp.js` is a JavaScript port of the effects in `the_voice.py`. The first render downloads about 115 MB from Hugging Face and jsDelivr. Phrases are not uploaded. [GoatCounter](https://www.goatcounter.com) counts page views, renders and downloads on that address only, so forks and local use are not counted.
+There is no server: the speech model runs in the browser through WebAssembly, and `docs/dsp.js` is a JavaScript port of the effects in `the_voice.py`. The first render downloads about 115 MB from Hugging Face and jsDelivr. Phrases you type are not uploaded. [GoatCounter](https://www.goatcounter.com) counts page views, renders and downloads on that address only, so forks and local use are not counted.
+
+To link to a phrase, put it in the address, up to 300 characters:
+
+https://kkostrzewa.github.io/the_voice/?phrase=Come+here.+Sit.
+
+It fills the phrase box in place of the default. Unlike a typed phrase, one in a link reaches GitHub, which hosts the page, as part of the address. The page then removes it from the address bar so that GoatCounter doesn't receive it. The same parameter works on the local page, which leaves the address alone.
 
 Each take downloads as an MP4, named after the phrase, that shows the phrase on a still frame. The browser does the encoding with [Mediabunny](https://mediabunny.dev), loaded from jsDelivr. If that fails, you get a WAV instead.
 
