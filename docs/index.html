@@ -18,8 +18,9 @@ input{grid-column:1/-1;width:100%;height:24px;margin:0;accent-color:var(--spice)
 button{font:inherit;cursor:pointer;border-radius:4px;padding:11px 24px}
 #go{background:var(--spice);color:#17130f;border:0;font-weight:600}
 #go:disabled{opacity:.55;cursor:wait}
-#reset{background:none;border:0;color:var(--dim);text-decoration:underline}
-#msg{min-height:24px;margin:12px 0;color:var(--dim)}
+#reset{background:none;border:0;padding:0;margin-bottom:24px;color:var(--dim);text-decoration:underline}
+.speak{display:flex;align-items:center;gap:16px;margin-top:16px}
+#msg{color:var(--dim)}
 #msg.err{color:#ff9b85}
 article{border-top:1px solid var(--line);padding:18px 0}
 article p{margin:0 0 4px;font:19px/1.4 Georgia,serif;overflow-wrap:anywhere}
@@ -32,10 +33,10 @@ a{color:var(--spice)}
 <h1>The Voice</h1>
 <form id="f">
 <textarea id="phrase" maxlength="300" aria-label="Phrase" required>Put down the phone. Look at me.</textarea>
+<div class="speak"><button id="go">Speak</button><div id="msg" role="status"></div></div>
 <div class="sliders" id="sliders"></div>
-<button id="go">Speak</button> <button type="button" id="reset">Reset sliders</button>
+<button type="button" id="reset">Reset sliders</button>
 </form>
-<div id="msg" role="status"></div>
 <section id="takes" aria-label="Takes"></section>
 <p id="about">Everything runs in your browser, so your phrase is never uploaded. Anonymous usage is counted, without cookies. The first render downloads about 115 MB. <a href="https://github.com/kkostrzewa/the_voice">Source</a></p>
 </main>
