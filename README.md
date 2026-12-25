@@ -20,6 +20,8 @@ It fills the phrase box in place of the default. Unlike a typed phrase, one in a
 
 While a phrase renders, a progress bar shows the time left. The download part is measured. The speech and effects parts are estimates, based on timings from earlier renders that the browser keeps in local storage. They are rough the first time on a new device.
 
+Before the first render, a check of about 0.1 seconds makes sure the browser can run the engine and measures how fast the device is. Slow or low-memory devices get a warning, and browsers that can't run it are told so before the download.
+
 Each take downloads as an MP4, named after the phrase, that shows the phrase on a still frame. The browser does the encoding with [Mediabunny](https://mediabunny.dev), loaded from jsDelivr. If that fails, you get a WAV instead.
 
 It uses a smaller, quantized copy of the model and its own pitch shifter, so it sounds close to the Python version but not identical. If you change an effect, change it in both files.
