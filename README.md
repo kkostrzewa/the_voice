@@ -18,6 +18,8 @@ https://kkostrzewa.github.io/the_voice/?phrase=Come+here.+Sit.
 
 It fills the phrase box in place of the default. Unlike a typed phrase, one in a link reaches GitHub, which hosts the page, as part of the address. The page then removes it from the address bar so that GoatCounter doesn't receive it. The same parameter works on the local page, which leaves the address alone.
 
+While a phrase renders, a progress bar shows the time left. The download part is measured. The speech and effects parts are estimates, based on timings from earlier renders that the browser keeps in local storage. They are rough the first time on a new device.
+
 Each take downloads as an MP4, named after the phrase, that shows the phrase on a still frame. The browser does the encoding with [Mediabunny](https://mediabunny.dev), loaded from jsDelivr. If that fails, you get a WAV instead.
 
 It uses a smaller, quantized copy of the model and its own pitch shifter, so it sounds close to the Python version but not identical. If you change an effect, change it in both files.
