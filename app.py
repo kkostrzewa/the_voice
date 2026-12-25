@@ -37,7 +37,7 @@ class Handler(BaseHTTPRequestHandler):
         self.wfile.write(data)
 
     def do_GET(self):
-        if self.path == "/":
+        if self.path.partition("?")[0] == "/":  # the page itself reads ?phrase=
             self.send(200, "text/html; charset=utf-8", PAGE.read_bytes().replace(
                 b'data-backend="browser"', b'data-backend="server"'))
         else:

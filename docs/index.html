@@ -54,7 +54,7 @@ a{color:var(--spice)}
 <button type="button" id="reset">Reset sliders</button>
 </form>
 <section id="takes" aria-label="Takes"></section>
-<p id="about">Everything runs in your browser, so your phrase is never uploaded. Anonymous usage is counted, without cookies. The first render downloads about 115 MB. <a href="https://github.com/kkostrzewa/the_voice">Source</a>. Fan-made, not affiliated with or endorsed by the owners of <cite>Dune</cite>.</p>
+<p id="about">Everything runs in your browser, so what you type is never uploaded. Anonymous usage is counted, without cookies. The first render downloads about 115 MB. <a href="https://github.com/kkostrzewa/the_voice">Source</a>. Fan-made, not affiliated with or endorsed by the owners of <cite>Dune</cite>.</p>
 </main>
 <script type="importmap">
 {"imports":{"mediabunny":"https://cdn.jsdelivr.net/npm/mediabunny@1.66.8/dist/bundles/mediabunny.min.mjs",
@@ -71,6 +71,9 @@ for (const [id,name,min,max,def] of S) {
   i.oninput(); l.append(name, o, i); $("sliders").append(l);
 }
 $("reset").onclick = () => S.forEach(([id,,,,def]) => { $(id).value = def; $(id).oninput(); });
+// ?phrase=... replaces the default phrase. maxLength only limits typing, so cut long ones here.
+const url = new URL(location.href), linked = url.searchParams.get("phrase")?.trim();
+if (linked) $("phrase").value = linked.slice(0, $("phrase").maxLength);
 $("phrase").onkeydown = e => { if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) $("f").requestSubmit(); };
 // GitHub Pages renders in a worker. app.py switches data-backend to "server".
 let worker;
@@ -92,6 +95,8 @@ const local = document.documentElement.dataset.backend === "server", render = lo
 $("about").hidden = local;
 // Usage counts, on the hosted page only: not for app.py or forks. Never pass the phrase or a filename.
 if (location.hostname === "kkostrzewa.github.io") {
+  // count.js sends the query string with every hit, so take the phrase out of the address first.
+  if (url.searchParams.has("phrase")) { url.searchParams.delete("phrase"); history.replaceState(null, "", url); }
   const s = document.createElement("script");
   s.dataset.goatcounter = "https://kkostrzewa.goatcounter.com/count";
   s.async = true; s.src = "https://gc.zgo.at/count.js"; document.head.append(s);
