@@ -20,7 +20,14 @@ button{font:inherit;cursor:pointer;border-radius:4px;padding:11px 24px}
 #go:disabled{opacity:.55;cursor:wait}
 #reset{background:none;border:0;padding:0;margin-bottom:24px;color:var(--dim);text-decoration:underline}
 .speak{display:flex;align-items:center;gap:16px;margin-top:16px}
-#msg{color:var(--dim)}
+#msg,#eta{color:var(--dim)}
+#eta{margin-left:auto;text-align:right;font-variant-numeric:tabular-nums}
+#bar{display:block;width:100%;height:6px;margin-top:14px;appearance:none;border:0;border-radius:3px;overflow:hidden;background:var(--line)}
+#bar::-webkit-progress-bar{background:var(--line)}
+#bar::-webkit-progress-value{background:var(--spice)}
+#bar::-moz-progress-bar{background:var(--spice)}
+#bar.idle{visibility:hidden}
+@media(max-width:600px){.speak{flex-wrap:wrap;row-gap:6px}#msg{flex:1}#eta{flex-basis:100%;min-height:1.5em}#bar{margin-top:6px}}
 #msg.err{color:#ff9b85}
 article{border-top:1px solid var(--line);padding:18px 0}
 article p{margin:0 0 4px;font:19px/1.4 Georgia,serif;overflow-wrap:anywhere}
@@ -33,7 +40,8 @@ a{color:var(--spice)}
 <h1>The Voice</h1>
 <form id="f">
 <textarea id="phrase" maxlength="300" aria-label="Phrase" required>Put down the phone. Look at me.</textarea>
-<div class="speak"><button id="go">Speak</button><div id="msg" role="status"></div></div>
+<div class="speak"><button id="go">Speak</button><div id="msg" role="status"></div><div id="eta"></div></div>
+<progress id="bar" class="idle" max="1" value="0" aria-label="Rendering"></progress>
 <div class="sliders" id="sliders"></div>
 <button type="button" id="reset">Reset sliders</button>
 </form>
@@ -61,7 +69,7 @@ let worker;
 function inBrowser(job) {
   worker ??= new Worker("worker.js", {type:"module"});
   return new Promise((ok, fail) => {
-    worker.onmessage = ({data:d}) => d.blob ? ok(d.blob) : d.error ? fail(Error(d.error)) : say(d.status);
+    worker.onmessage = ({data:d}) => d.blob ? ok(d.blob) : d.error ? fail(Error(d.error)) : progress.step(d);
     worker.onerror = e => { e.preventDefault(); worker = null; fail(Error("The speech engine didn't load. Check your connection and try again.")); };
     worker.postMessage(job);
   });
@@ -80,6 +88,73 @@ if (location.hostname === "kkostrzewa.github.io") {
   s.dataset.goatcounter = "https://kkostrzewa.goatcounter.com/count";
   s.async = true; s.src = "https://gc.zgo.at/count.js"; document.head.append(s);
 }
+// Progress bar and time left. The download reports real bytes. Speech and effects report only when each
+// step starts, so within a step the time is estimated from how fast this device ran the earlier ones.
+const progress = (() => {
+  const SAVED = "render-speed";
+  // Seconds per unit of work. These are guesses, replaced by measurements from the first render on.
+  let speed = {load: 2, speak: .17, layer: .5, server: .08}, known = {};
+  try { known = JSON.parse(localStorage.getItem(SAVED)) || {}; } catch {}
+  let timer, job, began, stepBegan, steps, at, bytes, shown, loaded = false;
+  const now = () => performance.now() / 1000, cost = s => s.work * (known[s.kind] ?? speed[s.kind]);
+  const talk = (chars, rate) => (chars + 12) / rate;  // each sentence has a fixed cost besides its length
+  function learn() {  // from the step that just ended
+    const s = steps[at]; if (!s?.work) return;
+    const took = (now() - stepBegan) / s.work, old = known[s.kind];
+    known[s.kind] = old ? (old + took) / 2 : took;
+    try { localStorage.setItem(SAVED, JSON.stringify(known)); } catch {}
+  }
+  function left() {  // seconds, or null while there is nothing to go on
+    let t = steps.slice(at + 1).reduce((sum, s) => sum + cost(s), 0);
+    if (bytes) {
+      const [t0, d0] = bytes.seen[0], span = now() - t0, rate = (bytes.done - d0) / span;
+      return span < 1 || !rate ? null : t + cost(steps[at]) + (bytes.total - bytes.done) / rate;
+    }
+    // Count down, but slow near the end of the step so that a late one never reaches zero.
+    const c = cost(steps[at]) || .01, over = now() - stepBegan - .8 * c;
+    return t + (over < 0 ? .2 * c - over : .2 * c * Math.exp(-over / (.2 * c)));
+  }
+  const words = s => s < 2 ? "almost done" : s < 20 ? `about ${Math.round(s)} s left`
+    : s < 90 ? `about ${Math.round(s / 5) * 5} s left` : `about ${Math.round(s / 60)} min left`;
+  function draw() {
+    const l = steps.length ? left() : null, spent = now() - began;
+    if (l !== null) shown = Math.max(shown, spent / (spent + l));
+    $("bar").value = shown;
+    const late = steps.length && !bytes && now() - stepBegan > 1.5 * cost(steps[at]) + 2;
+    $("eta").textContent = (bytes ? `${Math.floor(100 * bytes.done / bytes.total)}% downloaded, ` : "")
+      + (late ? "taking longer than expected" : l === null ? "estimating time…" : words(l));
+  }
+  return {
+    start(j) {
+      job = j; began = stepBegan = now(); steps = []; at = 0; bytes = null; shown = 0;
+      if (local) steps = [{kind: "server", work: job.phrase.split(/(?<=[.!?])\s+/).reduce((sum, l) => sum + talk(l.length, job.speed), 0)}];
+      $("bar").classList.remove("idle"); draw(); timer = setInterval(draw, 250);
+    },
+    step({step, lines, i, done, total}) {
+      if (step === "download") {
+        const t = now(); bytes ??= {seen: []};
+        Object.assign(bytes, {done, total}); bytes.seen.push([t, done]);
+        while (bytes.seen.length > 2 && bytes.seen[1][0] < t - 5) bytes.seen.shift();  // speed over the last 5 s
+        if (done < total) return say("Downloading the speech model (first visit only)…");
+        bytes = null; stepBegan = t;
+        return say("Loading the speech model…");
+      }
+      if (step === "load") {
+        const {speed: rate, gap} = job, chars = lines.reduce((a, b) => a + b);
+        steps = [{kind: "load", work: loaded ? 0 : 1}, ...lines.map(n => ({kind: "speak", work: talk(n, rate)})),
+          {kind: "layer", work: 3.3 + gap * (lines.length - 1) + .07 * chars / rate}];  // seconds of audio
+        return loaded || say("Loading the speech model…");
+      }
+      learn(); bytes = null; at = step === "speak" ? i + 1 : steps.length - 1; stepBegan = now();
+      if (step === "speak") loaded = true;
+      say(step === "speak" ? `Speaking ${i + 1} of ${steps.length - 2}…` : "Layering…");
+    },
+    stop(finished) {
+      clearInterval(timer); if (finished) learn();
+      $("bar").classList.add("idle"); $("eta").textContent = "";
+    },
+  };
+})();
 const count = name => { try { window.goatcounter?.count?.({path: name, title: name, event: true}); } catch {} };
 const say = (t, err) => { $("msg").textContent = t; $("msg").className = err ? "err" : ""; };
 // A still frame with the phrase on it, at the largest size that fits.
@@ -123,10 +198,10 @@ let n = 0;
 $("f").onsubmit = async e => {
   e.preventDefault();
   const phrase = $("phrase").value.trim(), opts = Object.fromEntries(S.map(([id]) => [id, +$(id).value]));
-  $("go").disabled = true; say("Rendering…"); count("render-started");
+  $("go").disabled = true; say("Rendering…"); progress.start({phrase, ...opts}); count("render-started");
   try {
     const wav = await render({phrase, ...opts}), url = URL.createObjectURL(wav), take = ++n;
-    count("render-finished");
+    progress.stop(true); count("render-finished");
     const t = document.createElement("article"), p = document.createElement("p"), s = document.createElement("small"),
       a = document.createElement("audio"), d = document.createElement("a");
     p.textContent = phrase;
@@ -140,7 +215,7 @@ $("f").onsubmit = async e => {
     document.querySelectorAll("audio").forEach(x => x.pause());
     a.play().catch(() => {}); say("");
   } catch (err) {
-    say(err.message, true);
+    progress.stop(); say(err.message, true);
   } finally { $("go").disabled = false; }
 };
 </script>
