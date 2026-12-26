@@ -49,6 +49,9 @@ class Page(unittest.TestCase):
                 for path in ("/", "/?phrase=Sit."):
                     with self.subTest(path), urlopen(f"http://127.0.0.1:{server.server_port}{path}") as r:
                         self.assertIn(b'data-backend="server"', r.read())
+                with urlopen(f"http://127.0.0.1:{server.server_port}/opening.jpg") as r:
+                    self.assertEqual(r.headers["Content-Type"], "image/jpeg")
+                    self.assertTrue(r.read().startswith(b"\xff\xd8"))
             finally:
                 server.shutdown()
 

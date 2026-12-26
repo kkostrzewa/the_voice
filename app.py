@@ -40,6 +40,8 @@ class Handler(BaseHTTPRequestHandler):
         if self.path.partition("?")[0] == "/":  # the page itself reads ?phrase=
             self.send(200, "text/html; charset=utf-8", PAGE.read_bytes().replace(
                 b'data-backend="browser"', b'data-backend="server"'))
+        elif self.path == "/opening.jpg":  # the first image in the MP4
+            self.send(200, "image/jpeg", PAGE.with_name("opening.jpg").read_bytes())
         else:
             self.send(404, "text/plain", b"Not found")
 

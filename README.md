@@ -22,7 +22,7 @@ While a phrase renders, a progress bar shows the time left. The download part is
 
 Before the first render, a check of about 0.1 seconds makes sure the browser can run the engine and measures how fast the device is. Slow or low-memory devices get a warning, and browsers that can't run it are told so before the download.
 
-Each take downloads as an MP4, named after the phrase, that shows the phrase on a still frame. The browser does the encoding with [Mediabunny](https://mediabunny.dev), loaded from jsDelivr. If that fails, you get a WAV instead.
+Each take downloads as an MP4, named after the phrase, that opens on a veiled figure and dissolves into the phrase as the voice comes in. The browser does the encoding with [Mediabunny](https://mediabunny.dev), loaded from jsDelivr. If that fails, you get a WAV instead.
 
 It uses a smaller, quantized copy of the model and its own pitch shifter, so it sounds close to the Python version but not identical. If you change an effect, change it in both files.
 
@@ -94,3 +94,5 @@ python3 -m unittest
 ## License
 
 MIT for the code here. The dependencies and model files have their own licenses.
+
+The opening image, `docs/opening.jpg`, is cropped from [*The White Nun*](https://www.metmuseum.org/art/collection/search/285650) by Pierre-Louis Pierson, 1856–57, a photograph of the Countess of Castiglione. It is in the public domain, from The Met's Open Access collection.
