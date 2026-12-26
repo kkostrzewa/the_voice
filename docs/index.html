@@ -4,9 +4,8 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>The Voice: free Bene Gesserit voice generator</title>
 <meta name="description" content="Type a phrase and hear it in a layered command voice inspired by the Bene Gesserit in Dune. Free, no sign-up, runs in your browser.">
-<link rel="canonical" href="https://kkostrzewa.github.io/the_voice/">
 <meta property="og:type" content="website">
-<meta property="og:url" content="https://kkostrzewa.github.io/the_voice/">
+<!-- No og:url or canonical link here: sites that make link cards may link to that address, which loses ?phrase=. -->
 <meta property="og:title" content="The Voice: free Bene Gesserit voice generator">
 <meta property="og:description" content="Type a phrase and hear it in a layered command voice inspired by the Bene Gesserit in Dune.">
 <style>
@@ -43,6 +42,7 @@ article small{color:var(--dim)}
 #about{color:var(--dim);font-size:15px}
 audio{display:block;width:100%;margin:12px 0 8px}
 a{color:var(--spice)}
+article a{margin-right:20px;overflow-wrap:anywhere}
 </style>
 <main>
 <h1>The Voice</h1>
@@ -73,9 +73,14 @@ for (const [id,name,min,max,def] of S) {
   i.oninput(); l.append(name, o, i); $("sliders").append(l);
 }
 $("reset").onclick = () => S.forEach(([id,,,,def]) => { $(id).value = def; $(id).oninput(); });
-// ?phrase=... replaces the default phrase. maxLength only limits typing, so cut long ones here.
-const url = new URL(location.href), linked = url.searchParams.get("phrase")?.trim();
-if (linked) $("phrase").value = linked.slice(0, $("phrase").maxLength);
+// ?phrase=... or #phrase=... replaces the default phrase. maxLength only limits typing, so cut long ones here.
+const url = new URL(location.href);
+function fill(params) {
+  const linked = params.get("phrase")?.trim();
+  if (linked) $("phrase").value = linked.slice(0, $("phrase").maxLength);
+}
+const fromHash = () => fill(new URLSearchParams(location.hash.slice(1)));
+fromHash(); fill(url.searchParams); addEventListener("hashchange", fromHash);
 $("phrase").onkeydown = e => { if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) $("f").requestSubmit(); };
 // GitHub Pages renders in a worker. app.py switches data-backend to "server".
 let worker;
@@ -95,10 +100,19 @@ async function onServer(job) {
 }
 const local = document.documentElement.dataset.backend === "server", render = local ? onServer : inBrowser;
 $("about").hidden = local;
+const HOME = "https://kkostrzewa.github.io/the_voice/";
+// A link that opens the page with this phrase. Sites tend to leave a final dot out of a link, so encode it.
+const linkTo = phrase => (local ? HOME : location.origin + location.pathname)
+  + "?" + String(new URLSearchParams({phrase})).replace(/\.$/, "%2E");
 // Usage counts, on the hosted page only: not for app.py or forks. Never pass the phrase or a filename.
 if (location.hostname === "kkostrzewa.github.io") {
-  // count.js sends the query string with every hit, so take the phrase out of the address first.
-  if (url.searchParams.has("phrase")) { url.searchParams.delete("phrase"); history.replaceState(null, "", url); }
+  // For search engines, which run scripts, unlike most sites that make link cards.
+  document.head.append(Object.assign(document.createElement("link"), {rel: "canonical", href: HOME}));
+  // count.js sends the query string with every hit, but not the hash, so move the phrase there first.
+  if (url.searchParams.has("phrase")) {
+    url.hash = new URLSearchParams({phrase: url.searchParams.get("phrase")});
+    url.searchParams.delete("phrase"); history.replaceState(null, "", url);
+  }
   const s = document.createElement("script");
   s.dataset.goatcounter = "https://kkostrzewa.goatcounter.com/count";
   s.async = true; s.src = "https://gc.zgo.at/count.js"; document.head.append(s);
@@ -242,7 +256,7 @@ $("f").onsubmit = async e => {
     const wav = await render({phrase, ...opts}), url = URL.createObjectURL(wav), take = ++n;
     const time = progress.stop(true); count("render-finished");
     const t = document.createElement("article"), p = document.createElement("p"), s = document.createElement("small"),
-      a = document.createElement("audio"), d = document.createElement("a");
+      a = document.createElement("audio"), d = document.createElement("a"), l = document.createElement("a");
     p.textContent = phrase;
     s.textContent = S.map(([id]) => id + " " + opts[id]).join(", ");
     a.controls = true; a.src = url;
@@ -250,7 +264,13 @@ $("f").onsubmit = async e => {
     const offer = (href, ext, label) => Object.assign(d, {href, download: filename(take, phrase, ext), textContent: label});
     mp4(wav, phrase).then(b => { offer(URL.createObjectURL(b), "mp4", "Download MP4"); d.onclick = () => count("mp4-download"); },
       e => { console.error(e); offer(url, "wav", "Download WAV (couldn't make an MP4 here)"); count("wav-fallback"); });
-    t.append(p, s, a, d); $("takes").prepend(t);
+    l.href = linkTo(phrase); l.textContent = "Copy link";
+    l.onclick = async e => {
+      e.preventDefault();
+      try { await navigator.clipboard.writeText(l.href); l.textContent = "Link copied"; setTimeout(() => l.textContent = "Copy link", 2000); }
+      catch { l.textContent = l.href; }  // to copy by hand
+    };
+    t.append(p, s, a, d, l); $("takes").prepend(t);
     document.querySelectorAll("audio").forEach(x => x.pause());
     a.play().catch(() => {}); say(`Done in ${time}.`);
   } catch (err) {
