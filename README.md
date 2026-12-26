@@ -12,11 +12,11 @@ https://kkostrzewa.github.io/the_voice/
 
 There is no server: the speech model runs in the browser through WebAssembly, and `docs/dsp.js` is a JavaScript port of the effects in `the_voice.py`. The first render downloads about 115 MB from Hugging Face and jsDelivr. Phrases you type are not uploaded. [GoatCounter](https://www.goatcounter.com) counts page views, renders and downloads on that address only, so forks and local use are not counted.
 
-To link to a phrase, put it in the address, up to 300 characters:
+To share a phrase, use "Copy link" under a take, or put the phrase in the address yourself, up to 300 characters:
 
-https://kkostrzewa.github.io/the_voice/?phrase=Come+here.+Sit.
+https://kkostrzewa.github.io/the_voice/?phrase=Come+here.+Sit%2E
 
-It fills the phrase box in place of the default. Unlike a typed phrase, one in a link reaches GitHub, which hosts the page, as part of the address. The page then removes it from the address bar so that GoatCounter doesn't receive it. The same parameter works on the local page, which leaves the address alone.
+The link fills the phrase box in place of the default, but doesn't carry the slider settings. Unlike a typed phrase, one in a link reaches GitHub, which hosts the page, as part of the address. The page then moves it after a `#` in the address bar, which GoatCounter doesn't receive. A link with `#phrase=` instead of `?phrase=` works too, and keeps the phrase from GitHub.
 
 While a phrase renders, a progress bar shows the time left. The download part is measured. The speech and effects parts are estimates, based on timings from earlier renders that the browser keeps in local storage. They are rough the first time on a new device.
 
